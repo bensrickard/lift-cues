@@ -1,0 +1,15 @@
+{
+  "name": "Squat and bench cues",
+  "short_name": "Lift cues",
+  "description": "Audio cues for squat depth and the bench press pause, with rep speed, bar path and set recording.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#12151a",
+  "theme_color": "#12151a",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Squat and bench cues</title>
+<meta name="claude:search" content="A phone camera tool for squat and bench press training, filmed from the side, with audio cues through headphones. Squat mode beeps when the hip reaches a set depth; bench mode follows the plate and beeps a press cue once the bar has paused. Both count reps, measure how fast each rep comes up, warn when reps slow down, draw the bar path, and record each set to play back later. Dark gym-style screen with a camera view and sliders. Also called a depth beeper, pause bench timer or velocity tracker.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lift cues">
+<meta name="theme-color" content="#12151a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* One dark world on purpose: a camera view reads best on black. Layout: camera stage on top, controls below; side by side in landscape. */
+:root{color-scheme:dark;--ink:#12151a;--panel:#1a1f26;--line:#2d343e;--chalk:#f3efe6;--muted:#9aa3af;--plate:#f2c230;--white-light:#ffffff;--red-light:#e5383b;--live:#5fd38d;
+--display:"Barlow Condensed","Arial Narrow",Impact,sans-serif;--body:"Barlow","Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--chalk);font:400 16px/1.4 var(--body);display:flex;flex-direction:column}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--plate);outline-offset:2px}
+[hidden]{display:none!important}
+body[data-lift="squat"] [data-only="bench"],body[data-lift="bench"] [data-only="squat"]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-lift="squat">
+
+<style>
+.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:max(6px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 6px max(16px,env(safe-area-inset-left));border-bottom:1px solid var(--line)}
+.modes{display:flex;gap:4px}
+.modes a{font:700 20px/1 var(--display);letter-spacing:.05em;text-transform:uppercase;text-decoration:none;color:var(--muted);padding:8px 12px;border-radius:8px;border:1px solid transparent}
+.modes a[aria-current="page"]{color:#15120a;background:var(--plate);border-color:var(--plate)}
+.pill{font:600 13px/1 var(--body);padding:6px 10px;border-radius:99px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.viewbtn{font:600 13px/1 var(--body);min-height:32px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:#252b34;cursor:pointer;margin-left:auto}
+body.focus .panel{display:none}
+body.focus .stage{flex:1 1 100%}
+.pill.live{color:var(--ink);background:var(--live);border-color:var(--live)}
+.pill.warn{color:var(--ink);background:var(--plate);border-color:var(--plate)}
+</style>
+<header class="bar">
+  <nav class="modes" aria-label="Lift">
+    <a href="#squat" id="tabSquat" aria-current="page">Squat</a>
+    <a href="#bench" id="tabBench">Bench</a>
+  </nav>
+  <button class="viewbtn" id="viewBtn" type="button" aria-pressed="false">Hide controls</button>
+  <span class="pill" id="status" role="status">Demo</span>
+</header>
+
+<style>
+.app{flex:1;min-height:0;display:flex;flex-direction:column}
+.stage{position:relative;flex:1 1 54%;min-height:280px;background:#000;overflow:hidden;touch-action:manipulation}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.stage.mirror video,.stage.mirror canvas{transform:scaleX(-1)}
+.stage.tap{cursor:crosshair;box-shadow:inset 0 0 0 3px var(--plate)}
+.reps,.light,.meter,.fps,.rec,.note{pointer-events:none}
+.reps{position:absolute;left:16px;top:12px;display:flex;align-items:baseline;gap:8px;text-shadow:0 1px 6px #000}
+.reps b{font:700 64px/0.9 var(--display);font-variant-numeric:tabular-nums}
+.reps span{font:600 18px/1 var(--display);text-transform:uppercase;letter-spacing:.06em}
+.reps small{display:block;color:var(--chalk);font-size:14px;font-variant-numeric:tabular-nums}
+.light{position:absolute;right:44px;top:14px;display:flex;flex-direction:column;align-items:center;gap:6px;text-shadow:0 1px 6px #000}
+.light i{width:54px;height:54px;border-radius:50%;border:2px solid #555c66;background:#22272e;transition:background .08s,box-shadow .08s}
+.light span{font:600 14px/1 var(--display);text-transform:uppercase;letter-spacing:.08em}
+.light.good i{background:var(--white-light);border-color:var(--white-light);box-shadow:0 0 28px 6px #ffffffaa}
+.light.slow i{background:var(--plate);border-color:var(--plate);box-shadow:0 0 24px 4px #f2c23099}
+.light.miss i{background:var(--red-light);border-color:var(--red-light);box-shadow:0 0 24px 4px #e5383b99}
+.meter{position:absolute;right:14px;top:14px;bottom:44px;width:12px;border-radius:6px;background:#ffffff22;border:1px solid #ffffff33}
+.meter .dot{position:absolute;left:-4px;width:18px;height:18px;border-radius:50%;background:var(--chalk);border:2px solid #000;transform:translateY(-50%);top:5%}
+.meter .dot.below{background:var(--white-light);box-shadow:0 0 12px 2px #fff}
+.meter .mark{position:absolute;left:-8px;right:-8px;height:3px;background:var(--plate);transform:translateY(-50%)}
+.fps{position:absolute;left:16px;bottom:40px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000}
+.rec{position:absolute;right:44px;bottom:40px;font:600 13px/1 var(--body);padding:5px 9px;border-radius:99px;background:#000000b0;color:var(--muted);border:1px solid #ffffff33}
+.rec.live{background:var(--red-light);color:#fff;border-color:var(--red-light)}
+.note{position:absolute;left:0;right:0;bottom:0;margin:0;padding:8px 16px;font-size:14px;background:#000000b0}
+</style>
+<main class="app">
+<section class="stage" id="stage" aria-label="Camera view">
+  <video id="video" playsinline muted></video>
+  <canvas id="overlay" width="480" height="640"></canvas>
+  <div class="reps"><b id="repCount">0</b><div><span>reps</span><small id="goodCount">0 to depth</small><small id="speedLine"></small></div></div>
+  <div class="light" id="light"><i></i><span id="lightLabel">Ready</span></div>
+  <div class="meter" aria-hidden="true" data-only="squat"><div class="mark" id="meterMark"></div><div class="dot" id="meterDot"></div></div>
+  <div class="fps" id="fps"></div>
+  <div class="rec" id="recBadge" hidden></div>
+  <p class="note" id="stageNote"></p>
+</section>
+
+<style>
+.panel{flex:0 1 46%;overflow-y:auto;background:var(--panel);border-top:1px solid var(--line);padding:14px max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:14px}
+.group{display:flex;flex-direction:column;gap:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.btn{flex:1 1 auto;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:#252b34;font-weight:600;cursor:pointer}
+.btn.primary{background:var(--plate);border-color:var(--plate);color:#15120a}
+.btn[aria-pressed="true"]{border-color:var(--plate);color:var(--plate)}
+.btn.small{min-height:38px;padding:6px 10px;font-size:14px;flex:0 1 auto}
+.msg{margin:0;font-size:15px;color:var(--plate)}
+.msg:empty,.hint:empty,.sets:empty{display:none}
+.hint{margin:0;font-size:14px;color:var(--muted)}
+.field{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:baseline}
+.field label{font-weight:500}
+.field output{font-variant-numeric:tabular-nums;color:var(--plate);font-weight:600}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--plate);height:32px}
+.field.num input{width:88px;min-height:40px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:#252b34}
+.check{display:flex;gap:10px;align-items:flex-start}
+.check input{width:20px;height:20px;accent-color:var(--plate);margin-top:1px;flex:none}
+.check small{display:block;color:var(--muted)}
+h2{font:700 17px/1 var(--display);text-transform:uppercase;letter-spacing:.08em;margin:6px 0 0;color:var(--muted)}
+.tips{margin:0;padding-left:20px;font-size:15px;display:grid;gap:4px}
+.file{display:grid;gap:6px}
+.file input{font-size:14px;max-width:100%}
+.sets{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.sets li{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#20262e}
+.sets strong{display:block}
+.sets small{color:var(--muted);font-variant-numeric:tabular-nums}
+@media (orientation:landscape) and (min-width:640px){.app{flex-direction:row}.stage{flex:1 1 58%}.panel{flex:0 1 42%;border-top:0;border-left:1px solid var(--line)}}
+</style>
+<section class="panel" aria-label="Controls">
+  <div class="row">
+    <button class="btn primary" id="startBtn" type="button">Start camera</button>
+    <button class="btn" id="flipBtn" type="button">Use back camera</button>
+    <button class="btn" id="beepBtn" type="button">Test beep</button>
+  </div>
+  <p class="msg" id="msg" role="alert"></p>
+
+  <h2>Bar tracking</h2>
+  <div class="row">
+    <button class="btn" id="barBtn" type="button">Track the bar: tap the plate</button>
+    <button class="btn small" id="barOffBtn" type="button" hidden>Stop bar tracking</button>
+  </div>
+  <p class="hint" data-only="bench">Needed for bench. Start the camera, then tap the centre of the plate nearest the phone. A yellow circle should sit on the plate's outer edge.</p>
+  <p class="hint" data-only="squat">Optional for squat. Tap the centre of the plate nearest the phone to draw the bar path and measure speed from the bar itself.</p>
+  <div class="group" id="barTune" hidden>
+    <div class="field">
+      <label for="plateR">Plate outline size</label><output id="plateROut" for="plateR"></output>
+      <input type="range" id="plateR" min="3" max="45" step="0.5">
+    </div>
+    <p class="hint">Only touch this if the yellow circle doesn't sit on the plate's outer edge. The circle sets the scale for speed in m/s.</p>
+  </div>
+  <div class="field num">
+    <label for="plateD">Plate diameter in mm</label>
+    <input type="number" id="plateD" min="150" max="500" step="1" inputmode="numeric" placeholder="450">
+  </div>
+  <label class="check"><input type="checkbox" id="pathOn"><span>Draw the bar path<small>Grey on the way down, white on the way up. The last rep stays on screen until the next one starts.</small></span></label>
+
+  <div class="group" data-only="squat">
+    <h2>Depth</h2>
+    <div class="row">
+      <button class="btn" id="calBtn" type="button" aria-pressed="false">Set depth with my next rep</button>
+    </div>
+    <p class="hint">Tap it, then squat once to exactly the depth you want. Two rising beeps confirm the new target.</p>
+    <div class="field">
+      <label for="depth">Depth target</label><output id="depthOut" for="depth"></output>
+      <input type="range" id="depth" min="-0.30" max="0.35" step="0.01">
+    </div>
+  </div>
+
+  <div class="group" data-only="bench">
+    <h2>Press cue</h2>
+    <div class="field">
+      <label for="pause">Pause before the cue</label><output id="pauseOut" for="pause"></output>
+      <input type="range" id="pause" min="0" max="3" step="0.25">
+    </div>
+    <p class="hint">The beep plays once the bar has been still at the bottom for this long. It knows the bar has stopped, not whether it is touching your chest. Slide to 0 for touch-and-go sets with no cue.</p>
+  </div>
+
+  <div class="field">
+    <label for="lead">Beep early by</label><output id="leadOut" for="lead"></output>
+    <input type="range" id="lead" min="0" max="300" step="10">
+  </div>
+  <p class="hint">Bluetooth delays sound by roughly 150 to 250 ms. This fires the beep that much ahead.</p>
+  <div class="field">
+    <label for="vol">Beep volume</label><output id="volOut" for="vol"></output>
+    <input type="range" id="vol" min="0" max="100" step="5">
+  </div>
+
+  <label class="check"><input type="checkbox" id="missTone"><span><span data-only="squat">Different tone when a rep is high</span><span data-only="bench">Different tone when you press early</span><small data-only="squat">Two falling notes, played the moment you start coming back up short of depth.</small><small data-only="bench">Two falling notes if the bar starts up before the press cue.</small></span></label>
+  <div class="row"><button class="btn small" id="missBtn" type="button">Hear the miss tone</button></div>
+  <label class="check" data-only="squat"><input type="checkbox" id="accurate"><span>More accurate body tracking<small>Turn off if the frame rate on the camera view drops below about 20.</small></span></label>
+  <label class="check"><input type="checkbox" id="mix"><span>Let my music keep playing<small>If the beep goes quiet with this on, check the phone's silent switch.</small></span></label>
+
+  <h2>Rep speed</h2>
+  <div class="field">
+    <label for="vl">End-of-set cue</label><output id="vlOut" for="vl"></output>
+    <input type="range" id="vl" min="0" max="50" step="5">
+  </div>
+  <p class="hint">Three quick beeps when a rep comes up this much slower than the fastest rep of the set. Slide to 0 to turn it off. Speed comes from the bar when bar tracking is on; in squat without it, from your shoulder.</p>
+  <div class="field num" data-only="squat">
+    <label for="height">Your height in inches (optional)</label>
+    <input type="number" id="height" min="48" max="90" step="0.5" inputmode="decimal" placeholder="70">
+  </div>
+  <p class="hint" data-only="squat">Only used for an approximate m/s when bar tracking is off.</p>
+
+  <label class="check"><input type="checkbox" id="recOn"><span>Record each set<small>Records while you're in frame and keeps the takes that have reps in them. A set ends 10 seconds after the last rep.</small></span></label>
+
+  <h2>Recorded sets</h2>
+  <p class="hint" id="setsEmpty">No sets recorded yet. Turn on Record each set, start the camera, and lift.</p>
+  <ul class="sets" id="sets"></ul>
+  <div class="row" id="exportRow" hidden><button class="btn small" id="exportBtn" type="button">Export set data</button></div>
+  <p class="hint" id="setsNote"></p>
+
+  <div class="file">
+    <label for="clip"><strong>Check a recorded clip</strong></label>
+    <input type="file" id="clip" accept="video/*">
+    <p class="hint">Runs the same tracking on a side-view video, with beeps. In bench it waits for you to tap the plate first.</p>
+  </div>
+
+  <h2>Setup</h2>
+  <ul class="tips" data-only="squat">
+    <li>Prop the phone at about hip height, 8 to 10 feet away, level, with your whole body in frame.</li>
+    <li>Stand side-on, then angle the phone slightly toward your front so the plates don't hide your hip at the bottom.</li>
+    <li>Keep rack uprights out of the line between the phone and your hip and knee.</li>
+    <li>Connect your AirPods first, then tap Test beep to confirm you hear it.</li>
+  </ul>
+  <ul class="tips" data-only="bench">
+    <li>Prop the phone side-on to the bench, level, 8 to 10 feet away, a little above bench height.</li>
+    <li>The near plate has to stay fully in view from the rack down to your chest, with no upright crossing its centre.</li>
+    <li>Tap the plate's centre while the bar is still in the rack, then get under it. Keep the phone still after that.</li>
+    <li>Connect your AirPods first, then tap Test beep to confirm you hear it.</li>
+  </ul>
+</section>
+</main>
+
+<script src="mp/pose.js"></script>
+<script src="bar.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+/*TRACKER-START*/
+// Depth metric m = (hip height below knee) / shin length. Standing is about -1, hip level with knee is 0.
+function createTracker(){
+  const TOP = -0.6, START = -0.45, MAX_EARLY = 0.12, RISE = 0.1;
+  const st = {m:null, v:0, t:null, armed:false, inRep:false, fired:false, high:false, maxM:-9, reps:0, good:0, s:null, minS:1e9, minT:0};
+  // sh (optional) is the bar's height above the ankle in shin lengths (the shoulder stands in when the bar isn't tracked).
+  function update(raw, t, target, leadSec, sh){
+    const ev = [], hasS = typeof sh === 'number' && isFinite(sh);
+    if (st.m === null || t - st.t > 0.5){ st.m = raw; st.v = 0; st.s = hasS ? sh : null; }
+    else {
+      const dt = Math.max(t - st.t, 1e-3), a = 1 - Math.exp(-dt/0.05);
+      const nm = st.m + a * (raw - st.m);
+      st.v += (1 - Math.exp(-dt/0.08)) * ((nm - st.m)/dt - st.v);
+      st.m = nm;
+      if (hasS) st.s = st.s === null ? sh : st.s + a * (sh - st.s);
+    }
+    st.t = t;
+    if (st.m < TOP){
+      if (st.inRep){
+        // Speed on the way up: rise from the bottom of the rep to here (about two-thirds up), per second.
+        let speed = null;
+        if (st.s !== null && st.minS < 1e8 && t - st.minT > 0.15 && st.s > st.minS) speed = (st.s - st.minS) / (t - st.minT);
+        st.reps++; if (st.fired) st.good++; ev.push({type:'rep', hit:st.fired, maxM:st.maxM, speed});
+      }
+      st.armed = true; st.inRep = false; st.fired = false; st.high = false; st.maxM = -9; st.minS = 1e9;
+    } else if (st.armed && st.m > START) st.inRep = true;
+    if (st.inRep){
+      st.maxM = Math.max(st.maxM, st.m);
+      if (st.s !== null && st.s < st.minS){ st.minS = st.s; st.minT = t; }
+      const pred = st.m + Math.max(st.v, 0) * leadSec;
+      if (!st.fired && pred >= target && st.m >= target - MAX_EARLY){ st.fired = true; ev.push({type:'depth'}); }
+      // Turned around short of depth: the hip has come back up by a tenth of a shin length without the cue firing.
+      if (!st.fired && !st.high && st.m < st.maxM - RISE){ st.high = true; ev.push({type:'high'}); }
+    }
+    return ev;
+  }
+  function reset(){ Object.assign(st, {m:null, v:0, t:null, armed:false, inRep:false, fired:false, high:false, maxM:-9, reps:0, good:0, s:null, minS:1e9, minT:0}); }
+  return {st, update, reset};
+}
+/*TRACKER-END*/
+
+// ---------- settings ----------
+const KEY = 'depthcue.v1';
+const S = {T:0, lead:150, vol:80, miss:true, mix:false, facing:'user', accurate:true, rec:false, vl:20, h:0, pause:1, plateD:450, path:true};
+function saveSettings(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+function loadSettings(extra){
+  try{ Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); }catch(e){}
+  if (extra && typeof extra === 'object') Object.assign(S, extra);
+  S.T = Math.min(0.35, Math.max(-0.30, +S.T || 0));
+  S.lead = Math.min(300, Math.max(0, +S.lead || 0));
+  S.vol = Math.min(100, Math.max(0, +S.vol));
+  if (S.facing !== 'environment') S.facing = 'user';
+  S.vl = Math.min(50, Math.max(0, Math.round((+S.vl || 0) / 5) * 5));
+  S.h = Math.min(90, Math.max(0, +S.h || 0));
+  S.pause = Math.min(3, Math.max(0, Math.round((+S.pause || 0) * 4) / 4));
+  S.plateD = Math.min(500, Math.max(150, +S.plateD || 450));
+  S.path = S.path !== false;
+}
+function depthText(T){
+  const p = Math.round(Math.abs(T) * 100);
+  return p === 0 ? 'Hip level with knee' : 'Hip ' + p + '% of shin ' + (T > 0 ? 'below knee' : 'above knee');
+}
+const meterPos = m => Math.min(100, Math.max(0, (m + 1.1) / 1.5 * 100));
+function renderSettings(){
+  $('depth').value = S.T; $('depthOut').textContent = depthText(S.T);
+  $('lead').value = S.lead; $('leadOut').textContent = S.lead + ' ms';
+  $('vol').value = S.vol; $('volOut').textContent = S.vol + '%';
+  $('vl').value = S.vl; $('vlOut').textContent = S.vl ? S.vl + '% slower than fastest rep' : 'Off';
+  $('pause').value = S.pause; $('pauseOut').textContent = S.pause ? S.pause.toFixed(2).replace(/0$/, '') + ' s' : 'Off';
+  if (document.activeElement !== $('height')) $('height').value = S.h || '';
+  if (document.activeElement !== $('plateD')) $('plateD').value = S.plateD;
+  $('missTone').checked = S.miss; $('accurate').checked = S.accurate; $('mix').checked = S.mix; $('recOn').checked = !!S.rec; $('pathOn').checked = S.path;
+  $('flipBtn').textContent = S.facing === 'user' ? 'Use back camera' : 'Use front camera';
+  $('meterMark').style.top = meterPos(S.T) + '%';
+  if (master) master.gain.value = Math.pow(S.vol/100, 2);
+}
+
+// ---------- sound ----------
+let ac = null, master = null;
+function applySession(){ try{ if (navigator.audioSession) navigator.audioSession.type = S.mix ? 'ambient' : 'playback'; }catch(e){} }
+function initAudio(){
+  try{
+    if (ac){ if (ac.state !== 'running') ac.resume().catch(()=>{}); return; }
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    applySession();
+    ac = new C({latencyHint:'interactive'});
+    master = ac.createGain(); master.gain.value = Math.pow(S.vol/100, 2); master.connect(ac.destination);
+    // A hum too quiet to hear keeps the Bluetooth link awake so the first beep isn't clipped.
+    const k = ac.createOscillator(), kg = ac.createGain(); k.frequency.value = 40; kg.gain.value = 0.0015;
+    k.connect(kg); kg.connect(ac.destination); k.start();
+    ac.resume().catch(()=>{});
+  }catch(e){ ac = null; }
+}
+function tone(freq, dur, type, delay, peak){
+  if (!ac || !master) return;
+  try{
+    const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain();
+    o.type = type || 'triangle'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak || 1, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.03);
+  }catch(e){}
+}
+const sndDepth = () => tone(1175, 0.14);
+const sndMiss = () => { tone(330, 0.16, 'square', 0, 0.35); tone(220, 0.32, 'square', 0.15, 0.35); };
+const sndSlow = () => { for (let i = 0; i < 3; i++) tone(660, 0.08, 'triangle', i * 0.12, 0.8); };
+const sndSet = () => { tone(784, 0.1); tone(1175, 0.16, 'triangle', 0.13); };
+
+// ---------- state ----------
+const video = $('video'), canvas = $('overlay'), ctx = canvas.getContext('2d'), stage = $('stage');
+const tracker = createTracker(), bench = BarKit.createBenchMachine(), barTracker = BarKit.createBarTracker();
+let lift = 'squat';           // squat | bench
+let mode = 'demo';            // demo | camera | clip | off
+let stream = null, pose = null, posePromise = null, running = false, busy = false, wake = null;
+let calibrating = false, sideBias = 0, shankS = 0, lostSince = 0, lightTimer = 0;
+let playing = false, playT = null, playPause = null;   // a saved set is being played back, with the targets it was recorded at
+let rec = null, recStart = 0, recReps = 0, recGood = 0, lastRepEnd = 0, recSpeeds = [], recPauses = [], recInRep = false;
+let frames = 0, fpsT = performance.now();
+// bar tracking works on a small greyscale copy of each frame
+const acv = document.createElement('canvas'), actx = acv.getContext('2d', {willReadFrequently: true});
+let gray = null, aw = 0, ah = 0, barOn = false, bar = null, wantTap = false, pendingBar = null, barLostSince = 0;
+let path = [], pathActive = false;
+
+function setStatus(text, cls){ const el = $('status'); if (el.textContent !== text) el.textContent = text; el.className = 'pill' + (cls ? ' ' + cls : ''); }
+function setMsg(text){ $('msg').textContent = text || ''; }
+function setLight(cls, label, holdMs){
+  clearTimeout(lightTimer);
+  $('light').className = 'light' + (cls ? ' ' + cls : ''); $('lightLabel').textContent = label;
+  if (holdMs) lightTimer = setTimeout(() => setLight('', 'Ready'), holdMs);
+}
+const curT = () => (playT !== null ? playT : S.T);
+const curPause = () => (playPause !== null ? playPause : S.pause);
+function showCounts(){
+  const st = lift === 'bench' ? bench.st : tracker.st;
+  $('repCount').textContent = st.reps;
+  $('goodCount').textContent = lift === 'bench' ? (curPause() > 0 ? st.good + ' paused' : '') : st.good + ' to depth';
+}
+function resetSession(){
+  tracker.reset(); bench.reset(); sideBias = 0; shankS = 0; lostSince = 0; barLostSince = 0; path = []; pathActive = false;
+  setSpeeds = []; lastRepT = -99; $('speedLine').textContent = '';
+  showCounts(); setLight('', 'Ready');
+  $('meterDot').style.top = '5%'; $('meterDot').className = 'dot';
+}
+function setCalibrating(on){
+  calibrating = on;
+  $('calBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
+  $('calBtn').textContent = on ? 'Waiting for your rep (tap to cancel)' : 'Set depth with my next rep';
+}
+function setLift(l, keepRunning){
+  lift = l === 'bench' ? 'bench' : 'squat';
+  document.body.dataset.lift = lift;
+  $('tabSquat').toggleAttribute('aria-current', lift === 'squat'); $('tabBench').toggleAttribute('aria-current', lift === 'bench');
+  if (lift === 'squat') $('tabSquat').setAttribute('aria-current', 'page'); else $('tabBench').setAttribute('aria-current', 'page');
+  try{ if (location.hash !== '#' + lift) history.replaceState(null, '', '#' + lift); }catch(e){ try{ location.hash = lift; }catch(err){} }
+  if (!keepRunning){ setMsg(''); stopAll(); }
+  showCounts();
+}
+
+// ---------- speed within a set ----------
+// A set is a run of reps with less than 10 s between them. Squat speeds are in shin lengths per second,
+// bench speeds in plate diameters per second; only ratios and the m/s conversion below use them.
+let setSpeeds = [], lastRepT = -99;
+function speedMps(v){
+  if (lift === 'bench') return v * S.plateD / 1000;
+  if (barOn && bar && shankS && aw && video.videoWidth) return v * shankS * (aw / video.videoWidth) / (2 * bar.r) * S.plateD / 1000;
+  return S.h > 0 ? v * 0.246 * S.h * 0.0254 : null;     // shin length is close to 24.6% of height
+}
+function onRepSpeed(e, t, quiet, demo){
+  if (t - lastRepT > 10 || t < lastRepT) setSpeeds = [];
+  lastRepT = t;
+  if (!(e.speed > 0)){ $('speedLine').textContent = ''; return; }
+  setSpeeds.push(e.speed);
+  const pct = Math.round(e.speed / Math.max.apply(null, setSpeeds) * 100), mps = demo && lift === 'squat' ? null : speedMps(e.speed);
+  $('speedLine').textContent = 'Last rep ' + (mps ? (lift === 'bench' || barOn ? '' : 'about ') + mps.toFixed(2) + ' m/s, ' : '') + pct + '% of fastest';
+  if (S.vl > 0 && setSpeeds.length >= 2 && 100 - pct >= S.vl){ setLight('slow', 'Slowing', 1600); if (!quiet) sndSlow(); }
+}
+
+// ---------- bar tracking ----------
+function grabGray(){
+  const vw = video.videoWidth, vh = video.videoHeight; if (!vw || video.readyState < 2) return false;
+  const k = 384 / Math.max(vw, vh), w = Math.round(vw * k), h = Math.round(vh * k);
+  if (acv.width !== w || acv.height !== h || !gray){ acv.width = w; acv.height = h; gray = new Float32Array(w * h); }
+  try{
+    actx.drawImage(video, 0, 0, w, h);
+    const d = actx.getImageData(0, 0, w, h).data;
+    for (let i = 0, j = 0; i < gray.length; i++, j += 4) gray[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
+  }catch(e){ return false; }
+  aw = w; ah = h; return true;
+}
+function renderBarUi(){
+  $('barBtn').textContent = wantTap ? 'Now tap the plate in the picture' : barOn ? 'Re-set the bar point' : 'Track the bar: tap the plate';
+  $('barBtn').setAttribute('aria-pressed', wantTap ? 'true' : 'false');
+  $('barOffBtn').hidden = !barOn; $('barTune').hidden = !barOn;
+  stage.classList.toggle('tap', wantTap);
+  if (barOn && aw){ const pct = Math.round(barTracker.radius() / Math.min(aw, ah) * 200) / 2; $('plateR').value = pct; $('plateROut').textContent = pct + '%'; }
+}
+function barOff(){ barTracker.reset(); barOn = false; bar = null; wantTap = false; pendingBar = null; path = []; pathActive = false; renderBarUi(); }
+function barStart(x, y, radius){
+  if (!grabGray()) return false;
+  const c = barTracker.init(gray, aw, ah, x * aw, y * ah, radius ? radius * Math.min(aw, ah) : 0);
+  if (!c) return false;
+  barOn = true; wantTap = false; bar = {x: c.x, y: c.y, r: c.r, ok: true}; barLostSince = 0; path = []; pathActive = false; bench.reset(); showCounts();
+  renderBarUi(); return true;
+}
+// Runs once per processed frame, before the frame is analysed.
+function barFrame(){
+  if (pendingBar){ const p = pendingBar; pendingBar = null; barStart(p.x, p.y, p.r); }
+  if (!barOn || !grabGray()) return;
+  const b = barTracker.step(gray, aw, ah);
+  if (b) bar = b;
+}
+function pathStep(active){
+  if (active && !pathActive) path = [];
+  pathActive = active;
+  if (active && bar && bar.ok){ path.push({x: bar.x, y: bar.y}); if (path.length > 900) path.shift(); }
+}
+function drawBar(showCircle){
+  if (!aw) return;
+  const k = canvas.width / aw, u = canvas.height / 160;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (S.path && path.length > 1){
+    let low = 0; for (let i = 1; i < path.length; i++) if (path[i].y > path[low].y) low = i;
+    const seg = (a, b, col) => { if (b - a < 1) return; ctx.strokeStyle = col; ctx.lineWidth = 1.1 * u; ctx.beginPath(); ctx.moveTo(path[a].x * k, path[a].y * k); for (let i = a + 1; i <= b; i++) ctx.lineTo(path[i].x * k, path[i].y * k); ctx.stroke(); };
+    seg(0, low, '#9aa3af'); seg(low, path.length - 1, '#ffffff');
+  }
+  if (showCircle && bar){
+    ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 1.0 * u; ctx.setLineDash(bar.ok ? [] : [3 * u, 3 * u]);
+    ctx.beginPath(); ctx.arc(bar.x * k, bar.y * k, bar.r * k, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.arc(bar.x * k, bar.y * k, 1.6 * u, 0, 7); ctx.fill();
+  }
+}
+function barLostCheck(t){
+  if (!barOn || !bar) return false;
+  if (bar.ok){ barLostSince = 0; return false; }
+  if (!barLostSince) barLostSince = t;
+  if (t - barLostSince > 0.7) setStatus('Lost the plate. Tap it again.', 'warn');
+  if (rec && t - barLostSince > 4 && lift === 'bench') recEnd(true);
+  return true;
+}
+
+// ---------- squat: per-frame analysis ----------
+const LEFT = [23, 25, 27, 11], RIGHT = [24, 26, 28, 12];
+function handleLandmarks(lms, w, h, t, demo){
+  const vis = ids => Math.min(lms[ids[0]].visibility, lms[ids[1]].visibility, lms[ids[2]].visibility);
+  const vl = vis(LEFT), vr = vis(RIGHT);
+  sideBias += 0.15 * ((vl - vr) - sideBias);
+  const ids = sideBias >= 0 ? LEFT : RIGHT;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (Math.max(vl, vr) < 0.5){ lost(t); if (!demo) drawBar(barOn); return; }
+  lostSince = 0;
+  const P = i => ({x: lms[i].x * w, y: lms[i].y * h});
+  const hip = P(ids[0]), knee = P(ids[1]), ankle = P(ids[2]), shoulder = P(ids[3]);
+  const shank = Math.hypot(knee.x - ankle.x, knee.y - ankle.y);
+  if (shank < h * 0.04){ lost(t); return; }
+  shankS = shankS ? shankS + 0.05 * (shank - shankS) : shank;
+  const m = (hip.y - knee.y) / shankS;
+  const quiet = demo || playing, useBar = !demo && barOn && bar && bar.ok && aw;
+  const sh = useBar ? (ankle.y - bar.y * (w / aw)) / shankS : (ankle.y - shoulder.y) / shankS;
+  const events = tracker.update(m, t, calibrating ? 9 : curT(), S.lead / 1000, sh);
+  if (!demo){ recTick(t, events, tracker.st.inRep); if (barOn) pathStep(tracker.st.inRep); }
+  for (const e of events){
+    if (e.type === 'depth'){ setLight('good', 'Depth'); if (!quiet) sndDepth(); }
+    else if (e.type === 'high'){ if (!calibrating){ setLight('miss', 'High'); if (!quiet && S.miss) sndMiss(); } }
+    else if (e.type === 'rep'){
+      showCounts();
+      if (calibrating && !demo){
+        if (e.maxM > -0.3){
+          S.T = Math.min(0.35, Math.max(-0.30, Math.round((e.maxM - 0.03) * 100) / 100));
+          saveSettings(); renderSettings(); setCalibrating(false); sndSet(); setLight('good', 'Target set', 1200);
+          tracker.st.reps = Math.max(0, tracker.st.reps - 1); showCounts();
+        }
+      } else if (e.hit) setLight('good', 'Good', 700);
+      else setLight('miss', 'High', 1400);
+      if (!calibrating) onRepSpeed(e, t, quiet, demo);
+    }
+  }
+  const sm = tracker.st.m;
+  $('meterDot').style.top = meterPos(sm) + '%';
+  $('meterDot').className = 'dot' + (sm >= curT() ? ' below' : '');
+  if (!demo && !barLostCheck(t)) setStatus(calibrating ? 'Setting depth' : 'Tracking', calibrating ? 'warn' : 'live');
+  drawOverlay(shoulder, hip, knee, ankle, sm, h, demo);
+  if (!demo) drawBar(barOn);
+}
+function lost(t){
+  if (!lostSince) lostSince = t;
+  if (t - lostSince > 0.7 && mode !== 'demo') setStatus("Can't see hip, knee and ankle", 'warn');
+  if (rec && t - lostSince > 4) recEnd(true);
+}
+function drawOverlay(sh, hip, knee, ankle, m, h, demo){
+  const u = h / 160;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (demo){
+    ctx.strokeStyle = '#3a424d'; ctx.lineWidth = u; ctx.beginPath(); ctx.moveTo(0, ankle.y + 4*u); ctx.lineTo(canvas.width, ankle.y + 4*u); ctx.stroke();
+    ctx.strokeStyle = '#7d8794'; ctx.lineWidth = 2.4*u;
+    const nx = sh.x + (sh.x - hip.x) * 0.22, ny = sh.y + (sh.y - hip.y) * 0.22;
+    ctx.beginPath(); ctx.arc(nx, ny - 5*u, 6.5*u, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#c9ced6'; ctx.beginPath(); ctx.arc(sh.x - 3*u, sh.y, 3*u, 0, 7); ctx.fill();
+  }
+  ctx.strokeStyle = demo ? '#c9ced6' : '#f3efe6'; ctx.lineWidth = (demo ? 2.4 : 1.6) * u;
+  ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(hip.x, hip.y); ctx.lineTo(knee.x, knee.y); ctx.lineTo(ankle.x, ankle.y); ctx.stroke();
+  const ty = knee.y + curT() * shankS, x0 = Math.min(hip.x, knee.x) - shankS * 0.7, x1 = Math.max(hip.x, knee.x) + shankS * 0.7;
+  ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 1.1 * u; ctx.setLineDash([4*u, 3*u]);
+  ctx.beginPath(); ctx.moveTo(x0, ty); ctx.lineTo(x1, ty); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = '#f3efe6';
+  for (const p of [knee, ankle]){ ctx.beginPath(); ctx.arc(p.x, p.y, 2.2*u, 0, 7); ctx.fill(); }
+  const below = m >= curT();
+  ctx.beginPath(); ctx.arc(hip.x, hip.y, 3.6*u, 0, 7);
+  ctx.fillStyle = below ? '#ffffff' : '#12151a'; ctx.fill();
+  ctx.strokeStyle = below ? '#ffffff' : '#f2c230'; ctx.lineWidth = 1.4*u; ctx.stroke();
+}
+
+// ---------- bench: per-frame analysis ----------
+function benchEvents(events, t, quiet, demo){
+  for (const e of events){
+    if (e.type === 'press'){ setLight('good', 'Press'); if (!quiet) sndDepth(); }
+    else if (e.type === 'early'){ setLight('miss', 'Early'); if (!quiet && S.miss) sndMiss(); }
+    else if (e.type === 'rep'){
+      showCounts();
+      if (curPause() > 0 && !e.hit) setLight('miss', 'Early', 1400); else setLight('good', 'Good', 700);
+      onRepSpeed(e, t, quiet, demo);
+    }
+  }
+}
+function benchFrame(t){
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!barOn){ setStatus(wantTap ? 'Tap the plate' : 'No bar point set', 'warn'); return; }
+  if (!bar) return;
+  if (barLostCheck(t)){ drawBar(true); return; }
+  const events = bench.update(-bar.y / (2 * bar.r), t, curPause(), S.lead / 1000);
+  const active = bench.st.phase !== 'top' && bench.st.phase !== 'idle';
+  pathStep(active);
+  recTick(t, events, active);
+  benchEvents(events, t, playing, false);
+  setStatus('Tracking', 'live');
+  drawBar(true);
+}
+
+// ---------- demo figures ----------
+let demoRaf = 0;
+const ease = x => x * x * (3 - 2 * x);
+function demoPose(sec){
+  const rep = Math.floor(sec / 4.2), p = sec % 4.2, top = (rep % 3 === 2) ? 0.78 : 1;
+  let s = 0;
+  if (p > 0.8 && p <= 2.1) s = ease((p - 0.8) / 1.3); else if (p > 2.1 && p <= 2.4) s = 1; else if (p > 2.4 && p <= 3.5) s = 1 - ease((p - 2.4) / 1.1);
+  s *= top;
+  const W = 480, H = 640, L = 132, d = Math.PI / 180;
+  const ankle = {x: 250, y: 560};
+  const knee = {x: ankle.x + L * Math.sin(32*d*s), y: ankle.y - L * Math.cos(32*d*s)};
+  const hip = {x: knee.x - L * Math.sin(102*d*s), y: knee.y - L * Math.cos(102*d*s)};
+  const sh = {x: hip.x + 1.3 * L * Math.sin(42*d*s), y: hip.y - 1.3 * L * Math.cos(42*d*s)};
+  const lms = Array.from({length: 33}, () => ({x: 0, y: 0, visibility: 0}));
+  const put = (i, q) => { lms[i] = {x: q.x / W, y: q.y / H, visibility: 1}; };
+  put(11, sh); put(23, hip); put(25, knee); put(27, ankle);
+  return lms;
+}
+function benchDemoStep(sec){
+  const rep = Math.floor(sec / 5.6), p = sec % 5.6, hold = (rep % 3 === 2) ? 0.45 : 1.5;
+  let s = 0;
+  if (p > 0.8 && p <= 1.9) s = ease((p - 0.8) / 1.1); else if (p > 1.9 && p <= 1.9 + hold) s = 1; else if (p > 1.9 + hold && p <= 2.8 + hold) s = 1 - ease((p - 1.9 - hold) / 0.9);
+  bar = {x: 268 - 30 * s, y: 180 + 150 * s, r: 66, ok: true};
+  const events = bench.update(-bar.y / (2 * bar.r), sec, S.pause, S.lead / 1000);
+  pathStep(bench.st.phase !== 'top' && bench.st.phase !== 'idle');
+  benchEvents(events, sec, true, true);
+  ctx.clearRect(0, 0, 480, 640);
+  ctx.save(); ctx.translate(0, -70);
+  ctx.lineCap = 'round'; ctx.strokeStyle = '#3a424d'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(0, 590); ctx.lineTo(480, 590); ctx.stroke();
+  ctx.strokeStyle = '#56606c'; ctx.lineWidth = 12; ctx.beginPath(); ctx.moveTo(110, 486); ctx.lineTo(390, 486); ctx.stroke();
+  ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(150, 492); ctx.lineTo(150, 588); ctx.moveTo(350, 492); ctx.lineTo(350, 588); ctx.stroke();
+  ctx.strokeStyle = '#7d8794'; ctx.lineWidth = 10;
+  ctx.beginPath(); ctx.arc(140, 458, 17, 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(168, 464); ctx.lineTo(330, 464); ctx.lineTo(392, 520); ctx.lineTo(400, 588); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(200, 458); ctx.lineTo(bar.x, bar.y + 70); ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = '#2a3038'; ctx.beginPath(); ctx.arc(bar.x, bar.y, bar.r, 0, 7); ctx.fill();
+  ctx.fillStyle = '#c9ced6'; ctx.beginPath(); ctx.arc(bar.x, bar.y, 12, 0, 7); ctx.fill();
+  drawBar(true);
+}
+function startDemo(){
+  mode = 'demo'; playing = false; playT = null; playPause = null;
+  stage.classList.remove('mirror'); canvas.width = 480; canvas.height = 640; aw = 480; ah = 640;
+  resetSession(); setStatus('Demo');
+  $('stageNote').hidden = false;
+  $('stageNote').textContent = lift === 'bench'
+    ? 'Demo, not you. The yellow circle follows the plate; the light turns white when the pause is long enough to press.'
+    : 'Demo figure, not you. The yellow line is the depth target; the light turns white when the hip reaches it.';
+  const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const t0 = performance.now();
+  const frame = sec => { if (lift === 'bench') benchDemoStep(sec); else handleLandmarks(demoPose(sec), 480, 640, sec, true); };
+  cancelAnimationFrame(demoRaf);
+  if (still){ for (let i = 0; i <= 60; i++) frame(i * 0.04); return; }
+  const step = now => { if (mode !== 'demo') return; frame((now - t0) / 1000); demoRaf = requestAnimationFrame(step); };
+  demoRaf = requestAnimationFrame(step);
+}
+
+// ---------- pose model and frame loops ----------
+function ensurePose(){
+  if (posePromise) return posePromise;
+  posePromise = (async () => {
+    if (!window.Pose) throw new Error('tracker script missing');
+    pose = new Pose({locateFile: f => 'mp/' + f});
+    pose.setOptions({modelComplexity: S.accurate ? 1 : 0, smoothLandmarks: true, enableSegmentation: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5});
+    pose.onResults(onResults);
+    await pose.initialize();
+  })();
+  posePromise.catch(() => { posePromise = null; });
+  return posePromise;
+}
+function syncCanvas(){ if (video.videoWidth && canvas.width !== video.videoWidth){ canvas.width = video.videoWidth; canvas.height = video.videoHeight; } }
+function tickFps(){
+  frames++;
+  const now = performance.now();
+  if (now - fpsT > 1000){ $('fps').textContent = Math.round(frames * 1000 / (now - fpsT)) + ' frames/s'; frames = 0; fpsT = now; }
+}
+function onResults(res){
+  if (!running || lift !== 'squat') return;
+  const t = performance.now() / 1000;
+  syncCanvas();
+  if (res.poseLandmarks) handleLandmarks(res.poseLandmarks, canvas.width, canvas.height, t, false);
+  else { ctx.clearRect(0, 0, canvas.width, canvas.height); lost(t); drawBar(barOn); }
+  tickFps();
+}
+function squatLoop(){
+  if (!running || lift !== 'squat') return;
+  const next = () => { if (!running) return; if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(squatLoop); else requestAnimationFrame(squatLoop); };
+  if (busy || video.readyState < 2 || !video.videoWidth){ requestAnimationFrame(squatLoop); return; }
+  busy = true;
+  barFrame();
+  pose.send({image: video}).catch(() => {}).then(() => { busy = false; next(); });
+}
+function benchLoop(now, meta){
+  if (!running || lift !== 'bench') return;
+  if (video.readyState >= 2 && video.videoWidth){
+    const t = mode === 'clip' && meta && typeof meta.mediaTime === 'number' ? meta.mediaTime : performance.now() / 1000;
+    syncCanvas(); barFrame(); benchFrame(t); tickFps();
+  }
+  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(benchLoop); else requestAnimationFrame(() => benchLoop());
+}
+async function beginTracking(label){
+  if (lift === 'squat'){
+    setStatus('Loading tracker…', 'warn');
+    try{ await ensurePose(); }
+    catch(e){ setStatus('Tracker failed', 'warn'); setMsg('The pose tracker could not load. Reload the page and try again.'); stopAll(true); return; }
+    if (mode !== 'camera' && mode !== 'clip') return;
+  }
+  resetSession(); running = true; frames = 0; fpsT = performance.now();
+  setStatus(label, 'warn');
+  if (lift === 'squat') squatLoop(); else benchLoop();
+  try{ if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); }catch(e){}
+}
+
+// ---------- camera and clip ----------
+function stopAll(keepStatus){
+  recEnd(true);
+  running = false; busy = false; playing = false; playT = null; playPause = null;
+  if (stream){ stream.getTracks().forEach(tr => tr.stop()); stream = null; }
+  try{ video.pause(); }catch(e){}
+  video.srcObject = null;
+  if (video.src){ try{ URL.revokeObjectURL(video.src); }catch(e){} video.removeAttribute('src'); video.load(); }
+  try{ if (wake){ wake.release(); wake = null; } }catch(e){}
+  setCalibrating(false); barOff();
+  $('startBtn').textContent = 'Start camera'; $('fps').textContent = '';
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!keepStatus) startDemo(); else mode = 'off';
+}
+function cameraUnavailable(){
+  setStatus('Camera off');
+  setMsg("The camera isn't available here. If you just allowed it, tap Start camera again. The Claude phone app blocks the live camera, so open this page in Safari instead, or check a recorded clip below.");
+}
+async function startCamera(){
+  initAudio(); setMsg('');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ cameraUnavailable(); return; }
+  stopAll(true); cancelAnimationFrame(demoRaf);
+  let s;
+  try{
+    s = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: S.facing, width: {ideal: 640}, height: {ideal: 480}, frameRate: {ideal: 30}}});
+  }catch(e){
+    startDemo();
+    if (e && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError')){ setStatus('Camera off'); setMsg('No camera was found on this device.'); }
+    else cameraUnavailable();
+    return;
+  }
+  stream = s; mode = 'camera';
+  $('stageNote').hidden = true;
+  stage.classList.toggle('mirror', S.facing === 'user');
+  video.srcObject = s;
+  try{ await video.play(); }catch(e){}
+  $('startBtn').textContent = 'Stop camera';
+  if (lift === 'bench'){ wantTap = true; renderBarUi(); setMsg('Tap the centre of the plate nearest the phone to start tracking the bar.'); }
+  beginTracking(lift === 'bench' ? 'Tap the plate' : 'Looking for you…');
+}
+// set: a saved set being played back (uses the targets it was recorded with and stays silent); otherwise a clip the user picked.
+async function startClip(src, set){
+  initAudio(); setMsg('');
+  if (set && set.lift !== lift) setLift(set.lift, true);
+  stopAll(true); cancelAnimationFrame(demoRaf);
+  mode = 'clip'; $('stageNote').hidden = true; stage.classList.remove('mirror');
+  playing = !!set; playT = set && set.lift === 'squat' ? set.T : null; playPause = set && set.lift === 'bench' ? set.pauseT : null;
+  video.src = src; video.loop = false; video.muted = true;
+  $('startBtn').textContent = 'Stop';
+  try{ await video.play(); }catch(e){ setMsg('This video could not be played. Try an MP4 or MOV recorded on the phone.'); stopAll(); return; }
+  if (set && set.bar) pendingBar = set.bar;
+  else if (lift === 'bench'){
+    try{ video.pause(); }catch(e){}
+    wantTap = true; renderBarUi(); setMsg(set ? "This set has no saved bar point. Tap the centre of the plate and it will play." : 'Tap the centre of the plate in the picture, then the clip will play.');
+  }
+  beginTracking('Reading clip…');
+}
+video.addEventListener('ended', () => {
+  if (mode !== 'clip') return;
+  running = false;
+  const st = lift === 'bench' ? bench.st : tracker.st;
+  setStatus('Clip finished');
+  setMsg((playing ? 'Playback finished: ' : 'Clip finished: ') + st.reps + ' reps' + (lift === 'bench' ? (curPause() > 0 ? ', ' + st.good + ' paused.' : '.') : ', ' + st.good + ' to depth.'));
+  $('startBtn').textContent = 'Start camera';
+});
+stage.addEventListener('pointerdown', ev => {
+  if (!wantTap || (mode !== 'camera' && mode !== 'clip')) return;
+  const vw = video.videoWidth, vh = video.videoHeight; if (!vw) return;
+  const rc = canvas.getBoundingClientRect(), sc = Math.min(rc.width / vw, rc.height / vh), dw = vw * sc, dh = vh * sc;
+  let x = (ev.clientX - rc.left - (rc.width - dw) / 2) / dw; const y = (ev.clientY - rc.top - (rc.height - dh) / 2) / dh;
+  if (x < 0 || x > 1 || y < 0 || y > 1) return;
+  if (stage.classList.contains('mirror')) x = 1 - x;
+  if (!barStart(x, y, 0)){ setMsg("Couldn't lock on there. Tap the centre of the plate, away from the edge of the picture."); return; }
+  setMsg("Tracking the plate. If the yellow circle doesn't sit on the plate's outer edge, adjust Plate outline size.");
+  if (mode === 'clip' && video.paused) video.play().catch(() => {});
+});
+
+// ---------- recording sets ----------
+// With "Record each set" on, the camera records while you (squat) or the plate (bench) are being tracked. A take with
+// no reps is thrown away and restarted every 20 s; a take with reps is kept 10 s after the last rep.
+const sets = [];
+let assetsCap = null, dbCap = null, dlCap = null, idb = null, storeState = 'checking';   // storeState: checking | slow | ready (Claude) | device (this phone) | none
+function recMime(){
+  if (!window.MediaRecorder) return null;
+  for (const m of ['video/mp4', 'video/webm;codecs=vp8', 'video/webm']){ try{ if (MediaRecorder.isTypeSupported(m)) return m; }catch(e){} }
+  return '';
+}
+function showRec(){
+  const el = $('recBadge'), on = !!rec, live = on && (recReps > 0 || recInRep);
+  const txt = on ? (live ? 'REC' : 'Rec ready') : '';
+  if (el.textContent !== txt){ el.textContent = txt; el.hidden = !on; el.className = 'rec' + (live ? ' live' : ''); }
+}
+function recBegin(t){
+  if (rec || !stream) return;
+  const mime = recMime(); if (mime === null) return;
+  try{
+    const opts = {videoBitsPerSecond: 1200000}; if (mime) opts.mimeType = mime;
+    const r = new MediaRecorder(stream, opts), chunks = [];
+    r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    r.onstop = () => { if (r._meta) addSet(new Blob(chunks, {type: (r.mimeType || mime || 'video/mp4').split(';')[0]}), r._meta); };
+    r._began = Date.now(); r._lift = lift;
+    r._bar = barOn && bar && bar.ok && aw ? {x: bar.x / aw, y: bar.y / ah, r: bar.r / Math.min(aw, ah)} : null;
+    r.start(1000);
+    rec = r; recStart = t; recReps = 0; recGood = 0; lastRepEnd = 0; recSpeeds = []; recPauses = [];
+  }catch(e){ rec = null; }
+  showRec();
+}
+function recEnd(keep){
+  if (!rec) return;
+  const r = rec; rec = null;
+  if (keep && recReps > 0) r._meta = {ts: r._began, lift: r._lift, bar: r._bar, reps: recReps, good: recGood, T: S.T, pauseT: S.pause,
+    dur: Math.round((Date.now() - r._began) / 1000), speeds: recSpeeds.slice(), pauses: recPauses.slice()};
+  try{ r.stop(); }catch(e){}
+  showRec();
+}
+function recTick(t, events, inRep){
+  recInRep = inRep;
+  if (mode !== 'camera' || !S.rec){ if (rec) recEnd(mode === 'camera'); return; }
+  if (!rec){ recBegin(t); return; }
+  for (const e of events) if (e.type === 'rep'){
+    recReps++; if (e.hit) recGood++; lastRepEnd = t;
+    if (e.speed > 0) recSpeeds.push(Math.round(e.speed * 1000) / 1000);
+    if (typeof e.pause === 'number') recPauses.push(Math.round(e.pause * 100) / 100);
+  }
+  if (recReps > 0 && !inRep && (t - lastRepEnd > 10 || t - recStart > 170)) recEnd(true);
+  else if (recReps === 0 && !inRep && t - recStart > 20) recEnd(false);
+  else showRec();
+}
+function addSet(blob, meta){
+  if (!blob.size) return;
+  const s = Object.assign({id: 's' + meta.ts.toString(36), mime: blob.type, blob, assetId: null, state: 'local'}, meta);
+  sets.unshift(s); renderSets(); persistSet(s);
+}
+async function persistSet(s){
+  if (idb){
+    s.state = 'saving'; renderSets();
+    try{ await idbRun('readwrite', st => st.put(setRow(s, true))); s.state = 'saved'; }catch(e){ s.state = 'failed'; }
+    renderSets(); return;
+  }
+  if (!assetsCap || !dbCap){ s.state = storeState === 'checking' || storeState === 'slow' ? 'pending' : 'local'; renderSets(); return; }
+  if (s.blob.size > 32 * 1048576){ s.state = 'toolarge'; renderSets(); return; }
+  s.state = 'saving'; renderSets();
+  let asset = null;
+  try{
+    asset = await assetsCap.upload(s.blob);
+    await dbCap.doc('sets/' + s.id).set(Object.assign(setRow(s, false), {assetId: asset.id}));
+    s.assetId = asset.id; s.state = 'saved';
+  }catch(e){
+    s.state = 'failed';
+    if (asset){ try{ await assetsCap.delete(asset.id); }catch(err){} }
+  }
+  renderSets();
+}
+function setRow(s, withBlob){
+  const row = {ts: s.ts, lift: s.lift, bar: s.bar, reps: s.reps, good: s.good, T: s.T, pauseT: s.pauseT, dur: s.dur, speeds: s.speeds, pauses: s.pauses, mime: s.mime};
+  if (withBlob){ row.id = s.id; row.blob = s.blob; }
+  return row;
+}
+function idbOpen(){
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('liftcues', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('sets', {keyPath: 'id'});
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+function idbRun(mode, fn){
+  return new Promise((res, rej) => {
+    const tx = idb.transaction('sets', mode), q = fn(tx.objectStore('sets'));
+    tx.oncomplete = () => res(q && q.result); tx.onerror = tx.onabort = () => rej(tx.error);
+  });
+}
+// Hands a file to the phone: the share sheet where there is one (Save Video, AirDrop, Files), a plain download otherwise.
+async function shareOrDownload(blob, name){
+  const file = new File([blob], name, {type: blob.type});
+  if (navigator.canShare && navigator.canShare({files: [file]})){ await navigator.share({files: [file]}); return; }
+  const a = document.createElement('a'), url = URL.createObjectURL(blob);
+  a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+async function exportData(){
+  const out = {exported: new Date().toISOString(), units: {squatSpeed: 'shin lengths per second', benchSpeed: 'plate diameters per second', pause: 'seconds', depthTarget: 'hip below knee as a fraction of shin length'},
+    sets: sets.map(s => ({time: new Date(s.ts).toISOString(), lift: s.lift, reps: s.reps, good: s.good, depthTarget: s.lift === 'squat' ? s.T : null, pauseTarget: s.lift === 'bench' ? s.pauseT : null, seconds: s.dur, speeds: s.speeds || [], pauses: s.pauses || []}))};
+  const text = JSON.stringify(out, null, 1), name = 'lift-sets-' + out.exported.slice(0, 10) + '.json';
+  try{
+    if (dlCap) await dlCap.save({filename: name, data: text}); else await shareOrDownload(new Blob([text], {type: 'application/json'}), name);
+  }catch(e){ if (!e || (e.code !== 'declined' && e.name !== 'AbortError')) setMsg("Couldn't export the set data here."); }
+}
+const STATE_TEXT = {saving: 'Saving…', saved: 'Saved', pending: 'Waiting to save…', local: 'Only kept until you close this page', toolarge: 'Too long to keep here. Save it to your phone.', failed: "Couldn't save."};
+function slowText(s){
+  const v = s.speeds || []; if (v.length < 2) return '';
+  const loss = Math.round((1 - v[v.length - 1] / Math.max.apply(null, v)) * 100);
+  return ' · last rep ' + (loss > 0 ? loss + '% slower than fastest' : 'was the fastest');
+}
+function pauseText(s){
+  const p = s.pauses || []; if (s.lift !== 'bench' || !p.length) return '';
+  return ' · shortest pause ' + Math.min.apply(null, p).toFixed(1) + ' s';
+}
+function fmtDur(sec){ sec = Math.max(0, Math.round(+sec || 0)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+function mkBtn(label, fn){ const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = label; b.addEventListener('click', () => fn(b)); return b; }
+function renderSets(){
+  const list = $('sets'); list.textContent = '';
+  $('setsEmpty').hidden = sets.length > 0; $('exportRow').hidden = sets.length === 0;
+  $('setsNote').textContent = storeState === 'ready' ? 'Recorded sets are kept with this page, so they are here next time you open it.'
+    : storeState === 'device' ? 'Recorded sets are kept on this phone, inside this app. Removing the app from the phone can remove them, so save the ones that matter.'
+    : storeState === 'none' ? "Sets can't be kept between visits here. Save the ones you want to your phone."
+    : storeState === 'slow' ? 'Still looking for your saved sets…' : '';
+  for (const s of sets){
+    const li = document.createElement('li'), info = document.createElement('div'), acts = document.createElement('div');
+    const title = document.createElement('strong'), sub = document.createElement('small');
+    title.textContent = (s.lift === 'bench' ? 'Bench · ' : 'Squat · ') + new Date(s.ts).toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
+    const good = s.lift === 'bench' ? (s.pauseT > 0 ? ', ' + s.good + ' paused' : '') : ', ' + s.good + ' to depth';
+    sub.textContent = s.reps + (s.reps === 1 ? ' rep' : ' reps') + good + ' · ' + fmtDur(s.dur) + pauseText(s) + slowText(s) + ' · ' + (STATE_TEXT[s.state] || '');
+    info.append(title, sub); acts.className = 'row';
+    acts.append(mkBtn('Play', () => playSet(s)));
+    if (dlCap || idb) acts.append(mkBtn('Save to phone', b => saveSet(s, b)));
+    if (s.state === 'failed') acts.append(mkBtn('Retry', () => persistSet(s)));
+    acts.append(mkBtn('Delete', b => deleteSet(s, b)));
+    li.append(info, acts); list.append(li);
+  }
+}
+function playSet(s){
+  startClip(s.blob ? URL.createObjectURL(s.blob) : '/_blob/' + s.assetId, s);
+  stage.scrollIntoView({block: 'start'});
+}
+async function saveSet(s, btn){
+  try{
+    let blob = s.blob;
+    if (!blob){ btn.textContent = 'Preparing…'; const r = await fetch('/_blob/' + s.assetId); if (!r.ok) throw new Error('fetch'); blob = await r.blob(); }
+    const d = new Date(s.ts), p = n => String(n).padStart(2, '0');
+    const name = s.lift + '-set-' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + (/mp4/.test(s.mime) ? '.mp4' : '.webm');
+    if (dlCap) await dlCap.save({filename: name, data: blob}); else await shareOrDownload(blob, name);
+  }catch(e){
+    if (!e || (e.code !== 'declined' && e.name !== 'AbortError')) setMsg(e && e.code === 'host_unavailable' ? "This app can't save files. Open the page in a browser to save the video." : "Couldn't save this video. Try again in a moment.");
+  }
+  btn.textContent = 'Save to phone';
+}
+async function deleteSet(s, btn){
+  if (btn.dataset.sure !== '1'){ btn.dataset.sure = '1'; btn.textContent = 'Tap again to delete'; setTimeout(() => { if (btn.isConnected){ btn.dataset.sure = ''; btn.textContent = 'Delete'; } }, 4000); return; }
+  btn.disabled = true;
+  try{
+    if (idb) await idbRun('readwrite', st => st.delete(s.id));
+    else if (s.assetId && dbCap && assetsCap){ await dbCap.doc('sets/' + s.id).delete(); try{ await assetsCap.delete(s.assetId); }catch(err){} }
+  }catch(e){ setMsg("Couldn't delete this set. Try again in a moment."); btn.disabled = false; return; }
+  const i = sets.indexOf(s); if (i >= 0) sets.splice(i, 1);
+  renderSets();
+}
+function cleanBar(b){
+  if (!b || typeof b !== 'object') return null;
+  const x = +b.x, y = +b.y, r = +b.r;
+  return x >= 0 && x <= 1 && y >= 0 && y <= 1 && r > 0 && r < 0.5 ? {x, y, r} : null;
+}
+const cleanNums = (a, max) => (Array.isArray(a) ? a.slice(0, 100).map(Number).filter(v => v >= 0 && v < max) : []);
+async function initStore(){
+  // Inside Claude the page gets Claude's storage; anywhere else it keeps sets in the phone's own storage.
+  let use = null;
+  for (let i = 0; i < 10 && !use; i++){
+    if (window.claude && typeof window.claude.use === 'function') use = n => window.claude.use(n);
+    else await new Promise(r => setTimeout(r, 150));
+  }
+  if (use){
+    setTimeout(() => { if (storeState === 'checking'){ storeState = 'slow'; renderSets(); } }, 10000);
+    Promise.resolve(use('downloads')).then(d => { dlCap = d; renderSets(); }).catch(() => {});
+    try{ const got = await Promise.all([use('assets'), use('db')]); assetsCap = got[0]; dbCap = got[1]; }catch(e){}
+  }
+  if (!assetsCap || !dbCap){
+    assetsCap = dbCap = null;
+    try{
+      idb = await idbOpen();
+      const rows = await idbRun('readonly', st => st.getAll());
+      for (const d of rows || []){
+        if (!d || !d.blob || sets.some(s => s.id === d.id)) continue;
+        sets.push(Object.assign({}, d, {assetId: null, state: 'saved'}));
+      }
+      sets.sort((a, b) => b.ts - a.ts);
+      storeState = 'device';
+      try{ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); }catch(e){}
+    }catch(e){ idb = null; storeState = 'none'; }
+    sets.forEach(s => { if (s.state === 'pending'){ if (idb) persistSet(s); else s.state = 'local'; } });
+    renderSets(); return;
+  }
+  try{
+    const snap = await dbCap.collection('sets').orderBy('ts', 'desc').limit(200).get();
+    for (const doc of snap.docs){
+      const d = doc.data() || {};
+      if (sets.some(s => s.id === doc.id) || typeof d.assetId !== 'string' || !/^[\w.~:@+-]+$/.test(d.assetId)) continue;
+      sets.push({id: doc.id, ts: +d.ts || 0, lift: d.lift === 'bench' ? 'bench' : 'squat', bar: cleanBar(d.bar), reps: Math.round(+d.reps || 0), good: Math.round(+d.good || 0),
+        T: Math.min(0.35, Math.max(-0.30, +d.T || 0)), pauseT: Math.min(3, Math.max(0, +d.pauseT || 0)), dur: +d.dur || 0,
+        speeds: cleanNums(d.speeds, 100).filter(v => v > 0), pauses: cleanNums(d.pauses, 60), mime: String(d.mime || 'video/mp4'), blob: null, assetId: d.assetId, state: 'saved'});
+    }
+    sets.sort((a, b) => b.ts - a.ts);
+  }catch(e){}
+  storeState = 'ready';
+  sets.filter(s => s.state === 'pending').forEach(persistSet);
+  renderSets();
+}
+
+// ---------- controls ----------
+function wire(){
+  $('startBtn').addEventListener('click', () => { if (mode === 'camera' || (mode === 'clip' && running)){ setMsg(''); stopAll(); } else startCamera(); });
+  $('flipBtn').addEventListener('click', () => { S.facing = S.facing === 'user' ? 'environment' : 'user'; saveSettings(); renderSettings(); if (mode === 'camera') startCamera(); });
+  $('beepBtn').addEventListener('click', () => { initAudio(); sndDepth(); });
+  $('missBtn').addEventListener('click', () => { initAudio(); sndMiss(); });
+  $('barBtn').addEventListener('click', () => {
+    initAudio();
+    if (mode !== 'camera' && mode !== 'clip'){ setMsg('Start the camera first, then tap the plate.'); return; }
+    wantTap = !wantTap; renderBarUi();
+    setMsg(wantTap ? 'Tap the centre of the plate in the camera view.' : '');
+    if (wantTap) stage.scrollIntoView({block: 'start'});
+  });
+  $('barOffBtn').addEventListener('click', () => { barOff(); setMsg(''); });
+  $('plateR').addEventListener('input', e => { if (barOn && aw){ barTracker.setRadius(+e.target.value / 100 * Math.min(aw, ah)); if (bar) bar.r = barTracker.radius(); $('plateROut').textContent = (+e.target.value) + '%'; } });
+  $('plateD').addEventListener('input', e => { const v = +e.target.value; if (v >= 150 && v <= 500){ S.plateD = v; saveSettings(); } });
+  $('pathOn').addEventListener('change', e => { S.path = e.target.checked; saveSettings(); });
+  $('calBtn').addEventListener('click', () => {
+    initAudio();
+    if (mode !== 'camera' && mode !== 'clip'){ setMsg('Start the camera first, then set the depth with a rep.'); return; }
+    setCalibrating(!calibrating);
+  });
+  $('depth').addEventListener('input', e => { S.T = +e.target.value; saveSettings(); renderSettings(); });
+  $('pause').addEventListener('input', e => { S.pause = +e.target.value; saveSettings(); renderSettings(); showCounts(); });
+  $('lead').addEventListener('input', e => { S.lead = +e.target.value; saveSettings(); renderSettings(); });
+  $('vl').addEventListener('input', e => { S.vl = +e.target.value; saveSettings(); renderSettings(); });
+  $('vl').addEventListener('change', () => { if (S.vl){ initAudio(); sndSlow(); } });
+  $('height').addEventListener('input', e => { S.h = Math.min(90, Math.max(0, +e.target.value || 0)); saveSettings(); });
+  $('vol').addEventListener('input', e => { S.vol = +e.target.value; saveSettings(); renderSettings(); });
+  $('vol').addEventListener('change', () => { initAudio(); sndDepth(); });
+  $('missTone').addEventListener('change', e => { S.miss = e.target.checked; saveSettings(); });
+  $('mix').addEventListener('change', e => { S.mix = e.target.checked; saveSettings(); applySession(); });
+  $('accurate').addEventListener('change', e => { S.accurate = e.target.checked; saveSettings(); try{ if (pose) pose.setOptions({modelComplexity: S.accurate ? 1 : 0}); }catch(err){} });
+  $('clip').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) startClip(URL.createObjectURL(f), null); e.target.value = ''; });
+  $('recOn').addEventListener('change', e => {
+    S.rec = e.target.checked; saveSettings();
+    if (S.rec && !window.MediaRecorder) setMsg("This browser can't record video, so sets won't be recorded.");
+    if (!S.rec) recEnd(true);
+  });
+  // Camera-only view: hides the controls so the picture fills the page, and goes full screen where the browser allows it.
+  $('viewBtn').addEventListener('click', () => {
+    const on = !document.body.classList.contains('focus');
+    document.body.classList.toggle('focus', on);
+    $('viewBtn').setAttribute('aria-pressed', on ? 'true' : 'false'); $('viewBtn').textContent = on ? 'Show controls' : 'Hide controls';
+    try{
+      const el = document.documentElement;
+      if (on && el.requestFullscreen && document.fullscreenEnabled) el.requestFullscreen().catch(() => {});
+      else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    }catch(e){}
+  });
+  $('exportBtn').addEventListener('click', exportData);
+  for (const id of ['tabSquat', 'tabBench']) $(id).addEventListener('click', e => { e.preventDefault(); const l = id === 'tabBench' ? 'bench' : 'squat'; if (l !== lift) setLift(l); });
+  window.addEventListener('hashchange', () => { const l = location.hash === '#bench' ? 'bench' : 'squat'; if (l !== lift) setLift(l); });
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState === 'visible' && running && navigator.wakeLock){ try{ wake = await navigator.wakeLock.request('screen'); }catch(e){} }
+  });
+}
+function start(saved){
+  loadSettings(saved && saved.settings);
+  renderSettings(); wire(); renderBarUi();
+  setLift(location.hash === '#bench' ? 'bench' : 'squat');
+  renderSets(); initStore();
+  try{ window.claude?.hot?.snapshot?.(() => ({settings: S})); }catch(e){}
+  // Outside Claude, a service worker keeps the app working with no signal in the gym.
+  try{ if (!window.claude && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); }catch(e){}
+}
+if (typeof document !== 'undefined'){
+  if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
