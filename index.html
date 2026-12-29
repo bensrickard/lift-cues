@@ -37,8 +37,6 @@ body[data-lift="squat"] [data-only="bench"],body[data-lift="bench"] [data-only="
 .modes a[aria-current="page"]{color:#15120a;background:var(--plate);border-color:var(--plate)}
 .pill{font:600 13px/1 var(--body);padding:6px 10px;border-radius:99px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
 .viewbtn{font:600 13px/1 var(--body);min-height:32px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:#252b34;cursor:pointer;margin-left:auto}
-body.focus .panel{display:none}
-body.focus .stage{flex:1 1 100%}
 .pill.live{color:var(--ink);background:var(--live);border-color:var(--live)}
 .pill.warn{color:var(--ink);background:var(--plate);border-color:var(--plate)}
 </style>
@@ -47,7 +45,7 @@ body.focus .stage{flex:1 1 100%}
     <a href="#squat" id="tabSquat" aria-current="page">Squat</a>
     <a href="#bench" id="tabBench">Bench</a>
   </nav>
-  <button class="viewbtn" id="viewBtn" type="button" aria-pressed="false">Hide controls</button>
+  <button class="viewbtn" id="menuBtn" type="button" aria-haspopup="dialog">Menu</button>
   <span class="pill" id="status" role="status">Demo</span>
 </header>
 
@@ -90,7 +88,13 @@ body.focus .stage{flex:1 1 100%}
 </section>
 
 <style>
-.panel{flex:0 1 46%;overflow-y:auto;background:var(--panel);border-top:1px solid var(--line);padding:14px max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:14px}
+.actions{display:flex;flex-direction:column;gap:8px;padding:10px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:var(--panel);border-top:1px solid var(--line)}
+.panel{position:fixed;inset:0;z-index:20;display:none;overflow-y:auto;background:var(--panel);padding:0 max(16px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));flex-direction:column;gap:14px}
+body.menu .panel{display:flex}
+.menuhead{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -16px;padding:max(10px,env(safe-area-inset-top)) 16px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+.menuhead h2{margin:0;font-size:22px;color:var(--chalk)}
+.panel h2{padding-top:10px;border-top:1px solid var(--line)}
+.panel .menuhead h2,.panel h2.first{border-top:0;padding-top:0}
 .group{display:flex;flex-direction:column;gap:14px}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 .btn{flex:1 1 auto;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:#252b34;font-weight:600;cursor:pointer}
@@ -116,46 +120,38 @@ h2{font:700 17px/1 var(--display);text-transform:uppercase;letter-spacing:.08em;
 .sets li{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#20262e}
 .sets strong{display:block}
 .sets small{color:var(--muted);font-variant-numeric:tabular-nums}
-@media (orientation:landscape) and (min-width:640px){.app{flex-direction:row}.stage{flex:1 1 58%}.panel{flex:0 1 42%;border-top:0;border-left:1px solid var(--line)}}
+@media (orientation:landscape){.stage{min-height:160px}}
 </style>
-<section class="panel" aria-label="Controls">
+<section class="actions" aria-label="Main controls">
   <div class="row">
     <button class="btn primary" id="startBtn" type="button">Start camera</button>
-    <button class="btn" id="flipBtn" type="button">Use back camera</button>
-    <button class="btn" id="beepBtn" type="button">Test beep</button>
+    <button class="btn" id="calBtn" type="button" aria-pressed="false" data-only="squat">Set depth with my next rep</button>
+    <button class="btn" id="barBtn" type="button" data-only="bench">Track the bar: tap the plate</button>
   </div>
   <p class="msg" id="msg" role="alert"></p>
+</section>
 
-  <h2>Bar tracking</h2>
-  <div class="row">
-    <button class="btn" id="barBtn" type="button">Track the bar: tap the plate</button>
-    <button class="btn small" id="barOffBtn" type="button" hidden>Stop bar tracking</button>
+<section class="panel" id="menu" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+  <div class="menuhead">
+    <h2 id="menuTitle">Menu</h2>
+    <button class="btn small primary" id="menuDone" type="button">Done</button>
   </div>
-  <p class="hint" data-only="bench">Needed for bench. Start the camera, then tap the centre of the plate nearest the phone. A yellow circle should sit on the plate's outer edge.</p>
-  <p class="hint" data-only="squat">Optional for squat. Tap the centre of the plate nearest the phone to draw the bar path and measure speed from the bar itself.</p>
-  <div class="group" id="barTune" hidden>
-    <div class="field">
-      <label for="plateR">Plate outline size</label><output id="plateROut" for="plateR"></output>
-      <input type="range" id="plateR" min="3" max="45" step="0.5">
-    </div>
-    <p class="hint">Only touch this if the yellow circle doesn't sit on the plate's outer edge. The circle sets the scale for speed in m/s.</p>
-  </div>
-  <div class="field num">
-    <label for="plateD">Plate diameter in mm</label>
-    <input type="number" id="plateD" min="150" max="500" step="1" inputmode="numeric" placeholder="450">
-  </div>
-  <label class="check"><input type="checkbox" id="pathOn"><span>Draw the bar path<small>Grey on the way down, white on the way up. The last rep stays on screen until the next one starts.</small></span></label>
+  <p class="msg" id="menuMsg" role="alert"></p>
+
+  <h2 class="first">Recorded sets</h2>
+  <label class="check"><input type="checkbox" id="recOn"><span>Record each set<small>Records while you're in frame and keeps the takes that have reps in them. A set ends 10 seconds after the last rep.</small></span></label>
+  <p class="hint" id="setsEmpty">No sets recorded yet. Turn on Record each set, start the camera, and lift.</p>
+  <ul class="sets" id="sets"></ul>
+  <div class="row" id="exportRow" hidden><button class="btn small" id="exportBtn" type="button">Export set data</button></div>
+  <p class="hint" id="setsNote"></p>
 
   <div class="group" data-only="squat">
     <h2>Depth</h2>
-    <div class="row">
-      <button class="btn" id="calBtn" type="button" aria-pressed="false">Set depth with my next rep</button>
-    </div>
-    <p class="hint">Tap it, then squat once to exactly the depth you want. Two rising beeps confirm the new target.</p>
     <div class="field">
       <label for="depth">Depth target</label><output id="depthOut" for="depth"></output>
       <input type="range" id="depth" min="-0.30" max="0.35" step="0.01">
     </div>
+    <p class="hint">Or use Set depth with my next rep on the main screen: tap it, then squat once to exactly the depth you want. Two rising beeps confirm the new target.</p>
   </div>
 
   <div class="group" data-only="bench">
@@ -167,19 +163,21 @@ h2{font:700 17px/1 var(--display);text-transform:uppercase;letter-spacing:.08em;
     <p class="hint">The beep plays once the bar has been still at the bottom for this long. It knows the bar has stopped, not whether it is touching your chest. Slide to 0 for touch-and-go sets with no cue.</p>
   </div>
 
+  <h2>Sound</h2>
+  <div class="row">
+    <button class="btn small" id="beepBtn" type="button">Test beep</button>
+    <button class="btn small" id="missBtn" type="button">Hear the miss tone</button>
+  </div>
+  <div class="field">
+    <label for="vol">Beep volume</label><output id="volOut" for="vol"></output>
+    <input type="range" id="vol" min="0" max="100" step="5">
+  </div>
   <div class="field">
     <label for="lead">Beep early by</label><output id="leadOut" for="lead"></output>
     <input type="range" id="lead" min="0" max="300" step="10">
   </div>
   <p class="hint">Bluetooth delays sound by roughly 150 to 250 ms. This fires the beep that much ahead.</p>
-  <div class="field">
-    <label for="vol">Beep volume</label><output id="volOut" for="vol"></output>
-    <input type="range" id="vol" min="0" max="100" step="5">
-  </div>
-
   <label class="check"><input type="checkbox" id="missTone"><span><span data-only="squat">Different tone when a rep is high</span><span data-only="bench">Different tone when you press early</span><small data-only="squat">Two falling notes, played the moment you start coming back up short of depth.</small><small data-only="bench">Two falling notes if the bar starts up before the press cue.</small></span></label>
-  <div class="row"><button class="btn small" id="missBtn" type="button">Hear the miss tone</button></div>
-  <label class="check" data-only="squat"><input type="checkbox" id="accurate"><span>More accurate body tracking<small>Turn off if the frame rate on the camera view drops below about 20.</small></span></label>
   <label class="check"><input type="checkbox" id="mix"><span>Let my music keep playing<small>If the beep goes quiet with this on, check the phone's silent switch.</small></span></label>
 
   <h2>Rep speed</h2>
@@ -194,14 +192,29 @@ h2{font:700 17px/1 var(--display);text-transform:uppercase;letter-spacing:.08em;
   </div>
   <p class="hint" data-only="squat">Only used for an approximate m/s when bar tracking is off.</p>
 
-  <label class="check"><input type="checkbox" id="recOn"><span>Record each set<small>Records while you're in frame and keeps the takes that have reps in them. A set ends 10 seconds after the last rep.</small></span></label>
+  <h2>Bar tracking</h2>
+  <div class="row">
+    <button class="btn small" id="barBtnMenu" type="button" data-only="squat">Track the bar: tap the plate</button>
+    <button class="btn small" id="barOffBtn" type="button" hidden>Stop bar tracking</button>
+  </div>
+  <p class="hint" data-only="bench">Needed for bench. On the main screen, start the camera, tap Track the bar, then tap the centre of the plate nearest the phone. A yellow circle should sit on the plate's outer edge.</p>
+  <p class="hint" data-only="squat">Optional for squat. It draws the bar path and measures speed from the bar itself. This closes the menu so you can tap the plate.</p>
+  <div class="group" id="barTune" hidden>
+    <div class="field">
+      <label for="plateR">Plate outline size</label><output id="plateROut" for="plateR"></output>
+      <input type="range" id="plateR" min="3" max="45" step="0.5">
+    </div>
+    <p class="hint">Only touch this if the yellow circle doesn't sit on the plate's outer edge. The circle sets the scale for speed in m/s.</p>
+  </div>
+  <div class="field num">
+    <label for="plateD">Plate diameter in mm</label>
+    <input type="number" id="plateD" min="150" max="500" step="1" inputmode="numeric" placeholder="450">
+  </div>
+  <label class="check"><input type="checkbox" id="pathOn"><span>Draw the bar path<small>Grey on the way down, white on the way up. The last rep stays on screen until the next one starts.</small></span></label>
 
-  <h2>Recorded sets</h2>
-  <p class="hint" id="setsEmpty">No sets recorded yet. Turn on Record each set, start the camera, and lift.</p>
-  <ul class="sets" id="sets"></ul>
-  <div class="row" id="exportRow" hidden><button class="btn small" id="exportBtn" type="button">Export set data</button></div>
-  <p class="hint" id="setsNote"></p>
-
+  <h2>Camera</h2>
+  <div class="row"><button class="btn small" id="flipBtn" type="button">Use back camera</button></div>
+  <label class="check" data-only="squat"><input type="checkbox" id="accurate"><span>More accurate body tracking<small>Turn off if the frame rate on the camera view drops below about 20.</small></span></label>
   <div class="file">
     <label for="clip"><strong>Check a recorded clip</strong></label>
     <input type="file" id="clip" accept="video/*">
@@ -353,7 +366,9 @@ let gray = null, aw = 0, ah = 0, barOn = false, bar = null, wantTap = false, pen
 let path = [], pathActive = false;
 
 function setStatus(text, cls){ const el = $('status'); if (el.textContent !== text) el.textContent = text; el.className = 'pill' + (cls ? ' ' + cls : ''); }
-function setMsg(text){ $('msg').textContent = text || ''; }
+function setMsg(text){ $('msg').textContent = text || ''; $('menuMsg').textContent = text || ''; }
+function openMenu(){ document.body.classList.add('menu'); $('menu').scrollTop = 0; $('menuDone').focus(); }
+function closeMenu(){ if (!document.body.classList.contains('menu')) return; document.body.classList.remove('menu'); $('menuBtn').focus(); }
 function setLight(cls, label, holdMs){
   clearTimeout(lightTimer);
   $('light').className = 'light' + (cls ? ' ' + cls : ''); $('lightLabel').textContent = label;
@@ -419,6 +434,7 @@ function grabGray(){
   aw = w; ah = h; return true;
 }
 function renderBarUi(){
+  $('barBtnMenu').textContent = barOn ? 'Re-set the bar point' : 'Track the bar: tap the plate';
   $('barBtn').textContent = wantTap ? 'Now tap the plate in the picture' : barOn ? 'Re-set the bar point' : 'Track the bar: tap the plate';
   $('barBtn').setAttribute('aria-pressed', wantTap ? 'true' : 'false');
   $('barOffBtn').hidden = !barOn; $('barTune').hidden = !barOn;
@@ -753,7 +769,7 @@ stage.addEventListener('pointerdown', ev => {
   if (x < 0 || x > 1 || y < 0 || y > 1) return;
   if (stage.classList.contains('mirror')) x = 1 - x;
   if (!barStart(x, y, 0)){ setMsg("Couldn't lock on there. Tap the centre of the plate, away from the edge of the picture."); return; }
-  setMsg("Tracking the plate. If the yellow circle doesn't sit on the plate's outer edge, adjust Plate outline size.");
+  setMsg("Tracking the plate. If the yellow circle doesn't sit on the plate's outer edge, adjust Plate outline size in the Menu.");
   if (mode === 'clip' && video.paused) video.play().catch(() => {});
 });
 
@@ -901,8 +917,8 @@ function renderSets(){
   }
 }
 function playSet(s){
+  closeMenu();
   startClip(s.blob ? URL.createObjectURL(s.blob) : '/_blob/' + s.assetId, s);
-  stage.scrollIntoView({block: 'start'});
 }
 async function saveSet(s, btn){
   try{
@@ -982,13 +998,17 @@ function wire(){
   $('flipBtn').addEventListener('click', () => { S.facing = S.facing === 'user' ? 'environment' : 'user'; saveSettings(); renderSettings(); if (mode === 'camera') startCamera(); });
   $('beepBtn').addEventListener('click', () => { initAudio(); sndDepth(); });
   $('missBtn').addEventListener('click', () => { initAudio(); sndMiss(); });
-  $('barBtn').addEventListener('click', () => {
+  const barArm = () => {
     initAudio();
     if (mode !== 'camera' && mode !== 'clip'){ setMsg('Start the camera first, then tap the plate.'); return; }
     wantTap = !wantTap; renderBarUi();
     setMsg(wantTap ? 'Tap the centre of the plate in the camera view.' : '');
-    if (wantTap) stage.scrollIntoView({block: 'start'});
-  });
+  };
+  $('barBtn').addEventListener('click', barArm);
+  $('barBtnMenu').addEventListener('click', () => { closeMenu(); wantTap = false; barArm(); });
+  $('menuBtn').addEventListener('click', openMenu);
+  $('menuDone').addEventListener('click', closeMenu);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
   $('barOffBtn').addEventListener('click', () => { barOff(); setMsg(''); });
   $('plateR').addEventListener('input', e => { if (barOn && aw){ barTracker.setRadius(+e.target.value / 100 * Math.min(aw, ah)); if (bar) bar.r = barTracker.radius(); $('plateROut').textContent = (+e.target.value) + '%'; } });
   $('plateD').addEventListener('input', e => { const v = +e.target.value; if (v >= 150 && v <= 500){ S.plateD = v; saveSettings(); } });
@@ -1009,22 +1029,11 @@ function wire(){
   $('missTone').addEventListener('change', e => { S.miss = e.target.checked; saveSettings(); });
   $('mix').addEventListener('change', e => { S.mix = e.target.checked; saveSettings(); applySession(); });
   $('accurate').addEventListener('change', e => { S.accurate = e.target.checked; saveSettings(); try{ if (pose) pose.setOptions({modelComplexity: S.accurate ? 1 : 0}); }catch(err){} });
-  $('clip').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) startClip(URL.createObjectURL(f), null); e.target.value = ''; });
+  $('clip').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f){ closeMenu(); startClip(URL.createObjectURL(f), null); } e.target.value = ''; });
   $('recOn').addEventListener('change', e => {
     S.rec = e.target.checked; saveSettings();
     if (S.rec && !window.MediaRecorder) setMsg("This browser can't record video, so sets won't be recorded.");
     if (!S.rec) recEnd(true);
-  });
-  // Camera-only view: hides the controls so the picture fills the page, and goes full screen where the browser allows it.
-  $('viewBtn').addEventListener('click', () => {
-    const on = !document.body.classList.contains('focus');
-    document.body.classList.toggle('focus', on);
-    $('viewBtn').setAttribute('aria-pressed', on ? 'true' : 'false'); $('viewBtn').textContent = on ? 'Show controls' : 'Hide controls';
-    try{
-      const el = document.documentElement;
-      if (on && el.requestFullscreen && document.fullscreenEnabled) el.requestFullscreen().catch(() => {});
-      else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    }catch(e){}
   });
   $('exportBtn').addEventListener('click', exportData);
   for (const id of ['tabSquat', 'tabBench']) $(id).addEventListener('click', e => { e.preventDefault(); const l = id === 'tabBench' ? 'bench' : 'squat'; if (l !== lift) setLift(l); });
