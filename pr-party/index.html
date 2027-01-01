@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New Year's PR Party run sheet</title>
+<meta name="claude:search" content="A run sheet for a casual home-gym max day: squat, bench and deadlift lifting order from lightest to heaviest, with estimated maxes, openers, warm-up ladders, and fields for hook and safety holes. Type in each lifter's best single and a live leaderboard adds up totals. Dark gym-poster look with a neon green accent, like a powerlifting meet scoreboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#111214;--card:#1c1e22;--line:#2a2d33;--ink:#f2f2f2;--mut:#a7abb3;--acc:#7cff3a;--gold:#ffd84a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;margin:0;line-height:1.05}
+.band{padding-block:clamp(22px,4vw,48px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+input{font:16px Inter,sans-serif;color:var(--ink);background:#0d0e10;border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;min-height:44px}
+input:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button{font:600 15px Inter,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 16px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--acc);color:#0b0c0d}
+header h1{font-weight:900;font-size:clamp(34px,7vw,60px);letter-spacing:-.01em}
+header p{margin:10px 0 0;font-weight:600;font-size:17px}
+.meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:14px;font-weight:700}
+</style>
+<header class="band"><div class="wrap">
+  <h1>New Year's PR Party</h1>
+  <div class="meta"><span>Sat, Jan 2</span><span>1:00 PM</span><span>Stonehouse Strength</span></div>
+</div></header>
+
+<style>
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:8px;padding:10px max(5vw,16px);overflow-x:auto}
+nav button,.seg button{flex:none;white-space:nowrap}
+nav button[aria-pressed=true]{background:var(--acc);color:#0b0c0d;border-color:var(--acc)}
+</style>
+<nav><div class="wrap" id="tabs">
+  <button data-t="squat">Squat</button>
+  <button data-t="bench">Bench</button>
+  <button data-t="deadlift">Deadlift</button>
+  <button data-t="load">Loading</button>
+  <button data-t="board">Leaderboard</button>
+</div></nav>
+
+<style>
+.lift h2{font-size:clamp(28px,5vw,42px);font-weight:900;margin-bottom:18px}
+.lift .sub{color:var(--mut);margin:6px 0 18px}
+.row{background:var(--card);border-radius:14px;padding:14px;margin-bottom:10px;display:grid;grid-template-columns:44px minmax(0,1fr) 110px;gap:12px;align-items:center}
+.num{width:44px;height:44px;border-radius:50%;background:#0d0e10;display:grid;place-items:center;font:900 18px Archivo,sans-serif;color:var(--acc)}
+.who{font:700 20px Archivo,sans-serif}
+.facts{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--mut);font-size:14px;margin-top:2px}
+.facts b{color:var(--ink);font-weight:600}
+.ladder{font-size:13px;color:var(--mut);margin-top:6px}
+.best label,.holes label{display:block;font-size:13px;color:var(--mut);margin-bottom:3px}
+.best input{font-weight:700;font-size:18px;text-align:center}
+.holes{grid-column:2/4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.note{grid-column:2/4;font-size:14px;color:var(--gold)}
+@media(max-width:520px){.row{grid-template-columns:44px minmax(0,1fr)}.best{grid-column:2}.holes{grid-column:1/3;grid-template-columns:repeat(3,minmax(0,1fr))}.note{grid-column:1/3}}
+</style>
+<main class="band"><div class="wrap">
+  <section class="lift" id="v-lift">
+    <h2 id="lt"></h2>
+    <div id="rows"></div>
+  </section>
+
+<style>
+#v-load h2{font-size:clamp(28px,5vw,42px);font-weight:900}
+.seg{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 18px}
+.seg button[aria-pressed=true]{background:var(--ink);color:#0b0c0d}
+.st{display:grid;grid-template-columns:96px minmax(0,1fr) 44px;gap:12px;align-items:center;background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:8px;border-left:4px solid transparent}
+.st.now{border-left-color:var(--acc)}
+.st.done{opacity:.45}
+.wt{font:900 30px Archivo,sans-serif;line-height:1}
+.wt small{display:block;font:500 12px Inter,sans-serif;color:var(--mut);margin-top:4px}
+.chg{font-weight:600}
+.chg .add{color:var(--acc)}.chg .rm{color:#ff6b5e}
+.side{font-size:13px;color:var(--mut)}
+.wh{font-size:14px;margin-top:3px}
+.ck{width:44px;height:44px;padding:0;border-radius:50%;font-size:20px}
+.st.done .ck{background:var(--acc);color:#0b0c0d;border-color:var(--acc)}
+</style>
+  <section id="v-load" hidden>
+    <h2>Loading order</h2>
+    <div class="seg" id="seg"><button data-l="squat">Squat</button><button data-l="bench">Bench</button><button data-l="deadlift">Deadlift</button></div>
+    <div id="steps"></div>
+    <p class="small">45 lb bar. Plates per side: 45, 35, 25, 10, 5, 2.5. Lifters without a number jump in when the bar hits their weight.</p>
+  </section>
+
+<style>
+#v-board h2{font-size:clamp(28px,5vw,42px);font-weight:900}
+.lb{margin-top:18px}
+#v-load h2{margin-bottom:0}
+.lr{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;background:var(--card);border-radius:14px;margin-bottom:8px}
+.lr .rk{font:900 20px Archivo,sans-serif;color:var(--mut)}
+.lr:first-child .rk{color:var(--acc)}
+.lr .nm{font:700 19px Archivo,sans-serif}
+.lr .br{font-size:13px;color:var(--mut)}
+.lr .tt{font:900 26px Archivo,sans-serif;text-align:right}
+.bar{height:6px;border-radius:3px;background:#0d0e10;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc)}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.small{font-size:13px;color:var(--mut);margin-top:14px}
+</style>
+  <section id="v-board" hidden>
+    <h2>Leaderboard</h2>
+    <div class="lb" id="lb"></div>
+    <div class="tools">
+      <button id="undo">Undo last change</button>
+      <button id="reset">Clear all results</button>
+    </div>
+    <p class="small" id="confirm" hidden>Tap "Clear all results" again to confirm.</p>
+    <p class="small">Results are saved on this device only.</p>
+  </section>
+</div></main>
+
+<script>
+{
+const LIFTS={
+  squat:{t:"Squat",s:"",holes:true},
+  bench:{t:"Bench",s:"Spotter on every bench.",holes:true},
+  deadlift:{t:"Deadlift",s:"Pulled from the floor, no rack changes. Mats down.",holes:false}
+};
+const P=[
+  {n:"Abbi",squat:"feel",bench:"feel",deadlift:"feel"},
+  {n:"Kellie",squat:225,bench:120,deadlift:280},
+  {n:"Scott",squat:255,bench:185,deadlift:335},
+  {n:"Matt",squat:260,bench:165,deadlift:""},
+  {n:"Colin",squat:265,bench:165,deadlift:300},
+  {n:"Josh",squat:265,bench:190,deadlift:350},
+  {n:"Dao",squat:285,bench:205,deadlift:315},
+  {n:"Ben",squat:445,bench:265,deadlift:545}
+];
+const KEY="nymp-runsheet-v1";
+let S={tab:"squat",ll:"squat",est:{},best:{},hook:{},saf:{},next:{},done:{}};
+let hist=[];
+const load=()=>{try{const x=JSON.parse(localStorage.getItem(KEY));if(x)S={...S,...x,next:x.next||{},done:x.done||{}}}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const k=(l,n)=>l+":"+n;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const est=(l,p)=>{const v=S.est[k(l,p.n)];return v!==undefined&&v!==""?Number(v)||v:p[l]};
+const r5=x=>Math.round(x/5)*5;
+const r10=x=>Math.max(45,Math.round((x-45)/10)*10+45);
+const sortKey=v=>v==="feel"?-1:v==="skip"?1e6:typeof v==="number"?v:9e5;
+
+function render(){
+  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===S.tab));
+  const board=S.tab==="board",ld=S.tab==="load";
+  document.getElementById("v-lift").hidden=board||ld;
+  document.getElementById("v-board").hidden=!board;
+  document.getElementById("v-load").hidden=!ld;
+  if(board)return renderBoard();
+  if(ld)return renderLoad();
+  const L=LIFTS[S.tab],l=S.tab;
+  document.getElementById("lt").textContent=L.t;
+  const list=P.map(p=>({p,e:est(l,p)})).sort((a,b)=>sortKey(a.e)-sortKey(b.e));
+  let i=0;
+  document.getElementById("rows").innerHTML=list.map(({p,e})=>{
+    const skip=e==="skip",n=typeof e==="number";
+    const ord=skip?"–":++i;
+    const opener=n?r5(e*.9):"";
+    const lad=n?`Bar ×10 · ${Math.max(45,r10(e*.4))} ×5 · ${r10(e*.6)} ×3 · ${r10(e*.75)} ×2 · ${r10(e*.85)} ×1 · opener ${opener}`:"";
+    const id=s=>`${s}-${l}-${p.n}`;
+    const note=skip?p.dn:(p.why||"");
+    return `<div class="row${skip?" skip":""}">
+      <div class="num">${ord}</div>
+      <div><div class="who">${esc(p.n)}</div>
+        <div class="facts"><span>Est. <b>${e==="feel"?"by feel":skip?"skip":n?e:"TBD"}</b></span>${n?`<span>Opener <b>${opener}</b></span>`:""}</div>
+        ${lad?`<div class="ladder">${lad}</div>`:""}
+      </div>
+      <div class="best"><label for="${id("b")}">Best single</label><input id="${id("b")}" inputmode="numeric" data-f="best" data-k="${k(l,p.n)}" value="${esc(S.best[k(l,p.n)]||"")}">${skip?"":`<label for="${id("n")}" style="margin-top:6px">Next attempt</label><input id="${id("n")}" inputmode="numeric" data-f="next" data-k="${k(l,p.n)}" value="${esc(S.next[k(l,p.n)]||"")}">`}</div>
+      ${L.holes||!n&&!skip&&e!=="feel"?`<div class="holes">
+        <div><label for="${id("e")}">Est. max</label><input id="${id("e")}" inputmode="numeric" data-f="est" data-k="${k(l,p.n)}" value="${esc(S.est[k(l,p.n)]??(n?e:""))}"></div>
+        ${L.holes?`<div><label for="${id("h")}">Hook hole</label><input id="${id("h")}" inputmode="numeric" data-f="hook" data-k="${k(l,p.n)}" value="${esc(S.hook[k(l,p.n)]||"")}"></div>
+        <div><label for="${id("s")}">Safety hole</label><input id="${id("s")}" inputmode="numeric" data-f="saf" data-k="${k(l,p.n)}" value="${esc(S.saf[k(l,p.n)]||"")}"></div>`:""}
+      </div>`:""}
+      ${note?`<div class="note">${esc(note)}</div>`:""}
+    </div>`}).join("");
+}
+
+const PL=[45,35,25,10,5,2.5];
+function fill(r,cap){const o=[];for(const p of PL){if(p>cap)continue;while(r>=p-1e-9){o.push(p);r-=p}}return Math.abs(r)<1e-9?o:null}
+function plates(w,prev=[]){
+  const side=(w-45)/2,canon=fill(side,99)||[];let best=canon,bc=prev.length+canon.length;
+  for(let k=prev.length;k>0;k--){
+    const keep=prev.slice(0,k),rem=side-keep.reduce((a,b)=>a+b,0);if(rem<-1e-9)continue;
+    const f=fill(rem,keep[k-1]);if(!f)continue;const c=keep.concat(f);
+    const cost=(prev.length-k)+f.length;
+    const ok=c.filter(x=>x===2.5).length<2&&c.filter(x=>x===5).length<2&&c.filter(x=>x===10).length<3;
+    if(ok&&c.length<=canon.length+1&&(cost<bc||cost===bc&&c.length<best.length)){best=c;bc=cost}
+  }
+  return best}
+const fmt=a=>a.length?a.join(", "):"nothing";
+function change(a,b){let i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;return{rm:a.slice(i).reverse(),add:b.slice(i)}}
+function renderLoad(){
+  const l=S.ll;
+  document.querySelectorAll("#seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.l===l));
+  const m=new Map();
+  const put=(w,who)=>{w=Math.max(45,r5(w));if(!m.has(w))m.set(w,[]);const a=m.get(w);if(!a.includes(who))a.push(who)};
+  for(const p of P){
+    const e=est(l,p);
+    if(typeof e==="number"){
+      put(45,p.n+" ×10");
+      [[.4,5],[.6,3],[.75,2],[.85,1]].forEach(([f,r])=>put(r10(e*f),p.n+" ×"+r));
+      put(e*.9,p.n+" opener");
+    }
+    const nx=Number(S.next[k(l,p.n)]);if(nx)put(nx,p.n+" attempt");
+  }
+  const ws=[...m.keys()].sort((a,b)=>a-b);
+  let prev=[],now=false;
+  document.getElementById("steps").innerHTML=ws.map(w=>{
+    const pl=plates(w,prev),c=change(prev,pl);prev=pl;
+    const dk=l+":"+w,dn=!!S.done[dk];
+    let cls="st"+(dn?" done":"");
+    if(!dn&&!now){now=true;cls+=" now"}
+    const txt=w===45?"Empty bar":[c.rm.length?`<span class="rm">Pull ${fmt(c.rm)}</span>`:"",c.add.length?`<span class="add">Add ${fmt(c.add)}</span>`:""].filter(Boolean).join(" · ")||"No change";
+    return `<div class="${cls}"><div class="wt">${w}<small>${pl.length?"per side: "+fmt(pl):"bar only"}</small></div>
+      <div><div class="chg">${txt}${w===45?"":' <span class="side">per side</span>'}</div><div class="wh">${m.get(w).map(esc).join(", ")}</div></div>
+      <button class="ck" data-dk="${dk}" aria-label="Mark ${w} done">✓</button></div>`}).join("");
+}
+document.getElementById("seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.ll=b.dataset.l;save();render()});
+document.getElementById("steps").addEventListener("click",e=>{const b=e.target.closest(".ck");if(!b)return;const d=b.dataset.dk;if(S.done[d])delete S.done[d];else S.done[d]=1;save();render()});
+
+function renderBoard(){
+  const rows=P.map(p=>{
+    const v=["squat","bench","deadlift"].map(l=>Number(S.best[k(l,p.n)])||0);
+    return {n:p.n,v,t:v[0]+v[1]+v[2]};
+  }).sort((a,b)=>b.t-a.t||a.n.localeCompare(b.n));
+  const max=Math.max(1,...rows.map(r=>r.t));
+  document.getElementById("lb").innerHTML=rows.map((r,i)=>`<div class="lr">
+    <div class="rk">${r.t?i+1:"–"}</div>
+    <div><div class="nm">${esc(r.n)}</div>
+      <div class="br">S ${r.v[0]||"–"} · B ${r.v[1]||"–"} · D ${r.v[2]||"–"}</div>
+      <div class="bar"><i style="width:${r.t/max*100}%"></i></div></div>
+    <div class="tt">${r.t||"–"}</div></div>`).join("");
+}
+
+document.getElementById("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.tab=b.dataset.t;save();render();scrollTo({top:0})});
+document.getElementById("rows").addEventListener("change",e=>{
+  const t=e.target;if(!t.dataset.f)return;
+  const f=t.dataset.f,key=t.dataset.k;
+  hist.push([f,key,S[f][key]]);
+  S[f][key]=t.value.trim();
+  save();
+  if(f==="est")render();
+});
+document.getElementById("undo").addEventListener("click",()=>{const h=hist.pop();if(!h)return;const [f,key,v]=h;if(key==="__all")S.best=JSON.parse(v);else if(v===undefined)delete S[f][key];else S[f][key]=v;save();render()});
+let armed=false;
+document.getElementById("reset").addEventListener("click",()=>{
+  const c=document.getElementById("confirm");
+  if(!armed){armed=true;c.hidden=false;setTimeout(()=>{armed=false;c.hidden=true},4000);return}
+  hist.push(["best","__all",JSON.stringify(S.best)]);
+  S.best={};armed=false;c.hidden=true;save();render();
+});
+
+function start(d){load();if(d&&d.S)S=d.S;render()}
+window.claude?.hot?.snapshot(()=>({S}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
